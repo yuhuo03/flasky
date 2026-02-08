@@ -26,6 +26,17 @@
                     <span class="label label-danger">Edit [Admin]</span>
                 </a>
                 {% endif %}
+                {% if current_user.is_authenticated %}
+                    {% if current_user.is_bookmarking(post) %}
+                    <a href="{{ url_for('.unbookmark', id=post.id) }}">
+                        <span class="label label-warning">Unbookmark</span>
+                    </a>
+                    {% else %}
+                    <a href="{{ url_for('.bookmark', id=post.id) }}">
+                        <span class="label label-success">Bookmark</span>
+                    </a>
+                    {% endif %}
+                {% endif %}
                 <a href="{{ url_for('.post', id=post.id) }}">
                     <span class="label label-default">Permalink</span>
                 </a>
