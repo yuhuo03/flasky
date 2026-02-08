@@ -1,7 +1,7 @@
 from datetime import datetime
 import hashlib
 from werkzeug.security import generate_password_hash, check_password_hash
-from itsdangerous import TimedJSONWebSignatureSerializer as Serializer
+from itsdangerous import URLSafeTimedSerializer as Serializer
 from markdown import markdown
 import bleach
 from flask import current_app, request, url_for
@@ -80,6 +80,15 @@ class Follow(db.Model):
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class Bookmark(db.Model):
+    __tablename__ = 'bookmarks'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'),
+                        primary_key=True)
+    post_id = db.Column(db.Integer, db.ForeignKey('posts.id'),
+                       primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class User(UserMixin, db.Model):
     __tablename__ = 'users'
     id = db.Column(db.Integer, primary_key=True)
@@ -106,6 +115,11 @@ class User(UserMixin, db.Model):
                                 lazy='dynamic',
                                 cascade='all, delete-orphan')
     comments = db.relationship('Comment', backref='author', lazy='dynamic')
+    bookmarks = db.relationship('Bookmark',
+                               foreign_keys=[Bookmark.user_id],
+                               backref=db.backref('user', lazy='joined'),
+                               lazy='dynamic',
+                               cascade='all, delete-orphan')
 
     @staticmethod
     def add_self_follows():
@@ -266,6 +280,27 @@ class User(UserMixin, db.Model):
         except:
             return None
         return User.query.get(data['id'])
+
+    def bookmark(self, post):
+        if not self.is_bookmarking(post):
+            b = Bookmark(user=self, post=post)
+            db.session.add(b)
+
+    def unbookmark(self, post):
+        b = self.bookmarks.filter_by(post_id=post.id).first()
+        if b:
+            db.session.delete(b)
+
+    def is_bookmarking(self, post):
+        if post.id is None:
+            return False
+        return self.bookmarks.filter_by(
+            post_id=post.id).first() is not None
+
+    @property
+    def bookmarked_posts(self):
+        return Post.query.join(Bookmark, Bookmark.post_id == Post.id)\
+            .filter(Bookmark.user_id == self.id).order_by(Bookmark.timestamp.desc())
 
     def __repr__(self):
         return '<User %r>' % self.username
